@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My apps</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      display: flex;
+      height: 100vh;
+      margin: 0;
+      color: #222;
+      font-family: system-ui, sans-serif;
+    }
+
+    aside {
+      width: 340px;
+      min-width: 220px;
+      max-width: 60vw;
+      flex: 0 0 340px;
+      padding: 14px;
+      overflow: auto;
+      background: #f3f4f6;
+    }
+
+    #resizeHandle {
+      flex: 0 0 6px;
+      background: #e1e3e6;
+      cursor: col-resize;
+      touch-action: none;
+    }
+
+    #resizeHandle:hover,
+    #resizeHandle.dragging {
+      background: #7da7e8;
+    }
+
+    main {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .heading {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 11px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+    }
+
+    .help {
+      position: relative;
+      display: inline-flex;
+      width: 17px;
+      height: 17px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #888;
+      border-radius: 50%;
+      color: #666;
+      font-size: 12px;
+      cursor: help;
+    }
+
+    .tooltip {
+      position: fixed;
+      z-index: 99999;
+      top: 12px;
+      left: 12px;
+      display: none;
+      width: 260px;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 7px;
+      background: white;
+      box-shadow: 0 4px 14px #0002;
+      color: #333;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .help:hover .tooltip {
+      display: block;
+    }
+
+    .folder-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #folderPicker {
+      display: none;
+    }
+
+    #chooseFolder {
+      flex: 0 0 auto;
+      padding: 6px 9px;
+      border: 1px solid #bbb;
+      border-radius: 6px;
+      background: white;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    #chooseFolder:hover {
+      background: #f8f8f8;
+    }
+
+    #folderInfo {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      color: #666;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    #searchBox {
+      width: 100%;
+      margin-top: 9px;
+      padding: 7px 8px;
+      border: 1px solid #bbb;
+      border-radius: 5px;
+      font: inherit;
+      font-size: 13px;
+    }
+
+    .list-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 9px 0;
+    }
+
+    #sortOrder {
+      width: auto;
+      padding: 4px 6px;
+      font-size: 11px;
+    }
+
+    #status {
+      margin: 0;
+      color: #555;
+      font-size: 12px;
+    }
+
+    #appList {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .folder-group {
+      margin: 7px 0;
+    }
+
+    .folder-heading {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      padding: 8px 7px;
+      border: 0;
+      border-radius: 5px;
+      background: #e8eaee;
+      color: #222;
+      text-align: left;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    button.folder-heading {
+      cursor: pointer;
+    }
+
+    button.folder-heading:hover {
+      background: #dfe3e8;
+    }
+
+    .folder-arrow {
+      display: inline-block;
+      width: 22px;
+      color: #666;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .folder-count {
+      margin-left: auto;
+      color: #777;
+      font-size: 11px;
+      font-weight: 400;
+    }
+
+    .app-item {
+      margin: 4px 0 4px 9px;
+    }
+
+    .app-row {
+      display: flex;
+      align-items: stretch;
+      border: 1px solid transparent;
+      border-radius: 7px;
+    }
+
+    .app-row:hover {
+      background: #e8eaee;
+    }
+
+    .app-row.active {
+      border-color: #bfdbfe;
+      background: #dbeafe;
+    }
+
+    .app-button {
+      flex: 1;
+      min-width: 0;
+      padding: 8px;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .app-title {
+      display: block;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .app-path {
+      display: block;
+      margin-top: 3px;
+      color: #777;
+      font-size: 11px;
+    }
+
+    .pin-button {
+      align-self: center;
+      margin: 0 5px;
+      padding: 5px 7px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: #777;
+      cursor: pointer;
+      font-size: 17px;
+      filter: grayscale(1);
+      opacity: 0.55;
+    }
+
+    .pin-button:hover {
+      background: #fff9d9;
+    }
+
+    .pin-button.pinned {
+      color: inherit;
+      filter: none;
+      opacity: 1;
+    }
+
+    .empty {
+      padding: 9px;
+      color: #777;
+      font-size: 12px;
+    }
+
+    #currentTitle {
+      padding: 10px 14px;
+      border-bottom: 1px solid #ddd;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+
+    #appFrame {
+      flex: 1;
+      width: 100%;
+      border: 0;
+      background: white;
+    }
+
+    #placeholder {
+      margin: auto;
+      padding: 24px;
+      color: #666;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="heading">
+      <h1>My apps</h1>
+      <span class="help" aria-label="アプリの説明と注意">?
+        <span class="tooltip">
+          選んだフォルダ内のHTMLアプリを一覧から開けます。<br>
+          注意：ページをリロードすると、読み込んだ一覧や選択状態は消えます。外部通信が必要なアプリは、通信制限などにより動作しない場合があります。
+        </span>
+      </span>
+    </div>
+
+    <div class="folder-row">
+      <input
+        id="folderPicker"
+        type="file"
+        webkitdirectory
+        multiple
+        aria-label="読み込むフォルダ"
+      >
+      <button id="chooseFolder" type="button">フォルダを選択</button>
+      <span id="folderInfo">未選択</span>
+    </div>
+
+    <input
+      id="searchBox"
+      type="search"
+      placeholder="タイトル・パスで検索"
+      aria-label="アプリを検索"
+      disabled
+    >
+
+    <div class="list-toolbar">
+      <select id="sortOrder" aria-label="一覧の並び替え" disabled>
+        <option value="title">タイトル順</option>
+        <option value="path">パス順</option>
+      </select>
+      <p id="status">フォルダを選択してください。</p>
+    </div>
+
+    <ul id="appList"></ul>
+  </aside>
+
+  <div
+    id="resizeHandle"
+    role="separator"
+    aria-orientation="vertical"
+    aria-label="一覧の幅を変更"
+    tabindex="0"
+  ></div>
+
+  <main>
+    <div id="currentTitle">アプリ未選択</div>
+    <div id="placeholder">左側の一覧からアプリを選択してください。</div>
+    <iframe id="appFrame" title="選択したアプリ" hidden></iframe>
+  </main>
+
+  <script>
+    const sidebar = document.getElementById("sidebar");
+    const resizeHandle = document.getElementById("resizeHandle");
+    const folderPicker = document.getElementById("folderPicker");
+    const chooseFolder = document.getElementById("chooseFolder");
+    const folderInfo = document.getElementById("folderInfo");
+    const searchBox = document.getElementById("searchBox");
+    const sortOrder = document.getElementById("sortOrder");
+    const appList = document.getElementById("appList");
+    const status = document.getElementById("status");
+    const currentTitle = document.getElementById("currentTitle");
+    const appFrame = document.getElementById("appFrame");
+    const placeholder = document.getElementById("placeholder");
+
+    let apps = [];
+    let selectedPath = "";
+    let pinnedPaths = new Set();
+    let collapsedFolders = new Set();
+
+    // フォルダ選択画面は、このボタンを押したときだけ開く
+    chooseFolder.addEventListener("click", () => {
+      folderPicker.click();
+    });
+
+    folderPicker.addEventListener("change", async () => {
+      const files = [...folderPicker.files]
+        .filter(file => /\.html?$/i.test(file.name));
+
+      apps = await Promise.all(files.map(async file => {
+        const fullPath = file.webkitRelativePath || file.name;
+        const parts = fullPath.split("/");
+
+        // 選択したフォルダ名を除いた相対パス
+        const relativePath = parts.length > 1
+          ? parts.slice(1).join("/")
+          : parts[0];
+
+        const lastSlash = relativePath.lastIndexOf("/");
+        const folderPath = lastSlash >= 0
+          ? relativePath.slice(0, lastSlash)
+          : "";
+
+        const html = await file.text();
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const title = doc.querySelector("title")?.textContent.trim()
+          || file.name;
+
+        return {
+          html,
+          title,
+          relativePath,
+          folderPath,
+          fullPath
+        };
+      }));
+
+      selectedPath = "";
+      pinnedPaths = new Set();
+      collapsedFolders = new Set();
+
+      const firstPath = folderPicker.files[0]?.webkitRelativePath || "";
+      const selectedRoot = firstPath.split("/")[0] || "";
+
+      // 選択したフォルダ内のサブフォルダ数を数える
+      const folderPaths = new Set();
+
+      for (const file of folderPicker.files) {
+        const relative = (file.webkitRelativePath || "")
+          .split("/")
+          .slice(1, -1);
+
+        for (let i = 1; i <= relative.length; i++) {
+          folderPaths.add(relative.slice(0, i).join("/"));
+        }
+      }
+
+      folderInfo.textContent = selectedRoot
+        ? `${selectedRoot} · ${folderPaths.size} フォルダ`
+        : `${folderPaths.size} フォルダ`;
+
+      searchBox.value = "";
+      searchBox.disabled = apps.length === 0;
+      sortOrder.disabled = apps.length === 0;
+
+      appFrame.hidden = true;
+      appFrame.srcdoc = "";
+      placeholder.hidden = false;
+      currentTitle.textContent = "アプリ未選択";
+
+      renderList();
+
+      if (apps.length === 0) {
+        status.textContent = "0 / 0 個のアプリ";
+        showEmpty("選択したフォルダにHTMLファイルがありません。");
+      }
+    });
+
+    searchBox.addEventListener("input", renderList);
+    sortOrder.addEventListener("change", renderList);
+
+    function sorted(list) {
+      const key = sortOrder.value === "path"
+        ? "relativePath"
+        : "title";
+
+      return [...list].sort((a, b) =>
+        a[key].localeCompare(b[key], "ja")
+      );
+    }
+
+    function renderList() {
+      appList.replaceChildren();
+
+      const query = searchBox.value.trim().toLocaleLowerCase("ja");
+
+      const matches = apps.filter(app => {
+        const searchableText = `${app.title} ${app.relativePath}`
+          .toLocaleLowerCase("ja");
+
+        return searchableText.includes(query);
+      });
+
+      status.textContent = `${matches.length} / ${apps.length} 個のアプリ`;
+
+      if (matches.length === 0) {
+        if (apps.length > 0) {
+          showEmpty("検索結果がありません。");
+        }
+        return;
+      }
+
+      // 検索中はピン留め一覧を出さず、検索結果だけを表示
+      if (query) {
+        for (const app of sorted(matches)) {
+          appList.append(makeAppItem(app));
+        }
+        return;
+      }
+
+      // 検索していないときは、上部にピン留め一覧を表示
+      const pinnedApps = sorted(
+        apps.filter(app => pinnedPaths.has(app.fullPath))
+      );
+
+      if (pinnedApps.length > 0) {
+        const pinnedGroup = document.createElement("li");
+        pinnedGroup.className = "folder-group";
+
+        const heading = document.createElement("div");
+        heading.className = "folder-heading";
+        heading.textContent = "📌 ピン留め";
+        pinnedGroup.append(heading);
+
+        for (const app of pinnedApps) {
+          pinnedGroup.append(makeAppItem(app));
+        }
+
+        appList.append(pinnedGroup);
+      }
+
+      // アプリを本来のフォルダ位置にも表示
+      const groups = new Map();
+
+      for (const app of matches) {
+        const folder = app.folderPath || "/";
+
+        if (!groups.has(folder)) {
+          groups.set(folder, []);
+        }
+
+        groups.get(folder).push(app);
+      }
+
+      const orderedGroups = [...groups].sort(([a], [b]) =>
+        a.localeCompare(b, "ja")
+      );
+
+      for (const [folder, folderApps] of orderedGroups) {
+        const li = document.createElement("li");
+        li.className = "folder-group";
+
+        const heading = document.createElement("button");
+        heading.type = "button";
+        heading.className = "folder-heading";
+
+        const arrow = document.createElement("span");
+        arrow.className = "folder-arrow";
+        arrow.textContent = collapsedFolders.has(folder) ? "▸" : "▾";
+
+        const name = document.createElement("span");
+        name.textContent = folder;
+
+        const count = document.createElement("span");
+        count.className = "folder-count";
+        count.textContent = `${folderApps.length} 個`;
+
+        heading.append(arrow, name, count);
+
+        heading.addEventListener("click", () => {
+          if (collapsedFolders.has(folder)) {
+            collapsedFolders.delete(folder);
+          } else {
+            collapsedFolders.add(folder);
+          }
+
+          renderList();
+        });
+
+        li.append(heading);
+
+        if (!collapsedFolders.has(folder)) {
+          for (const app of sorted(folderApps)) {
+            li.append(makeAppItem(app));
+          }
+        }
+
+        appList.append(li);
+      }
+    }
+
+    function makeAppItem(app) {
+      const li = document.createElement("li");
+      li.className = "app-item";
+
+      const row = document.createElement("div");
+      row.className = "app-row";
+
+      if (app.fullPath === selectedPath) {
+        row.classList.add("active");
+      }
+
+      const openButton = document.createElement("button");
+      openButton.type = "button";
+      openButton.className = "app-button";
+
+      const title = document.createElement("span");
+      title.className = "app-title";
+      title.textContent = app.title;
+
+      const path = document.createElement("span");
+      path.className = "app-path";
+      path.textContent = app.relativePath;
+
+      openButton.append(title, path);
+      openButton.addEventListener("click", () => openApp(app));
+
+      const pin = document.createElement("button");
+      pin.type = "button";
+      pin.className = "pin-button";
+
+      const isPinned = pinnedPaths.has(app.fullPath);
+
+      pin.classList.toggle("pinned", isPinned);
+      pin.textContent = "📌";
+      pin.title = isPinned ? "ピン留めを解除" : "ピン留め";
+      pin.setAttribute("aria-label", pin.title);
+
+      pin.addEventListener("click", () => {
+        if (pinnedPaths.has(app.fullPath)) {
+          pinnedPaths.delete(app.fullPath);
+        } else {
+          pinnedPaths.add(app.fullPath);
+        }
+
+        renderList();
+      });
+
+      row.append(openButton, pin);
+      li.append(row);
+
+      return li;
+    }
+
+    function showEmpty(message) {
+      const li = document.createElement("li");
+      li.className = "empty";
+      li.textContent = message;
+      appList.append(li);
+    }
+
+    function openApp(app) {
+      selectedPath = app.fullPath;
+      currentTitle.textContent = `${app.title} — ${app.relativePath}`;
+      placeholder.hidden = true;
+      appFrame.hidden = false;
+
+      // 選択したHTML内のJavaScriptを実行可能にする
+      appFrame.setAttribute("sandbox", "allow-scripts");
+      appFrame.srcdoc = app.html;
+
+      renderList();
+    }
+
+    // 左側の境界をドラッグして幅を変更
+    let dragging = false;
+
+    resizeHandle.addEventListener("pointerdown", event => {
+      dragging = true;
+      resizeHandle.classList.add("dragging");
+      resizeHandle.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+
+    resizeHandle.addEventListener("pointermove", event => {
+      if (!dragging) {
+        return;
+      }
+
+      const minWidth = 220;
+      const maxWidth = Math.min(window.innerWidth * 0.6, 700);
+      const width = Math.max(
+        minWidth,
+        Math.min(maxWidth, event.clientX)
+      );
+
+      sidebar.style.width = `${width}px`;
+      sidebar.style.flexBasis = `${width}px`;
+    });
+
+    function stopDragging() {
+      dragging = false;
+      resizeHandle.classList.remove("dragging");
+    }
+
+    resizeHandle.addEventListener("pointerup", stopDragging);
+    resizeHandle.addEventListener("pointercancel", stopDragging);
+
+    // キーボード操作でも幅を調整
+    resizeHandle.addEventListener("keydown", event => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+        return;
+      }
+
+      event.preventDefault();
+
+      const step = event.key === "ArrowRight" ? 20 : -20;
+      const currentWidth = sidebar.getBoundingClientRect().width;
+      const maxWidth = Math.min(window.innerWidth * 0.6, 700);
+      const width = Math.max(
+        220,
+        Math.min(maxWidth, currentWidth + step)
+      );
+
+      sidebar.style.width = `${width}px`;
+      sidebar.style.flexBasis = `${width}px`;
+    });
+  </script>
+</body>
+</html>

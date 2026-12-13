@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>30秒タイマー</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 18px;color:#222}
+button,input{padding:8px 12px;font:inherit}
+#time{font-size:48px}
+</style>
+</head>
+<body>
+<h1>30秒タイマー</h1><p id="time">30</p><button id="start">スタート</button><button id="reset">リセット</button>
+<script>let left=30,timer=null;const out=document.querySelector("#time");document.querySelector("#start").onclick=()=>{if(timer)return;timer=setInterval(()=>{left--;out.textContent=left;if(left<=0){clearInterval(timer);timer=null;alert("終了です")}},1000)};document.querySelector("#reset").onclick=()=>{clearInterval(timer);timer=null;left=30;out.textContent=left}</script>
+</body>
+</html>
