@@ -18,6 +18,8 @@
     }
 
     aside {
+      position: relative;
+      z-index: 2;
       width: 340px;
       min-width: 220px;
       max-width: 60vw;
@@ -28,6 +30,8 @@
     }
 
     #resizeHandle {
+      position: relative;
+      z-index: 3;
       flex: 0 0 6px;
       background: #e1e3e6;
       cursor: col-resize;
@@ -40,6 +44,8 @@
     }
 
     main {
+      position: relative;
+      z-index: 0;
       display: flex;
       flex: 1;
       flex-direction: column;
@@ -74,9 +80,7 @@
 
     .tooltip {
       position: fixed;
-      z-index: 99999;
-      top: 12px;
-      left: 12px;
+      z-index: 2147483647;
       display: none;
       width: 260px;
       padding: 10px;
@@ -86,10 +90,12 @@
       box-shadow: 0 4px 14px #0002;
       color: #333;
       font-size: 12px;
+      font-weight: 400;
       line-height: 1.5;
+      pointer-events: none;
     }
 
-    .help:hover .tooltip {
+    .tooltip.visible {
       display: block;
     }
 
@@ -143,16 +149,18 @@
       margin: 9px 0;
     }
 
-    #sortOrder {
-      width: auto;
-      padding: 4px 6px;
-      font-size: 11px;
-    }
-
     #status {
+      min-width: 0;
       margin: 0;
       color: #555;
       font-size: 12px;
+    }
+
+    #sortOrder {
+      width: auto;
+      margin-left: auto;
+      padding: 4px 6px;
+      font-size: 11px;
     }
 
     #appList {
@@ -248,6 +256,12 @@
       font-size: 11px;
     }
 
+    .search-match {
+      border-radius: 2px;
+      background: #ffd08a;
+      color: #8a3b00;
+    }
+
     .pin-button {
       align-self: center;
       margin: 0 5px;
@@ -259,7 +273,7 @@
       cursor: pointer;
       font-size: 17px;
       filter: grayscale(1);
-      opacity: 0.55;
+      opacity: 0.45;
     }
 
     .pin-button:hover {
@@ -304,7 +318,7 @@
   <aside id="sidebar">
     <div class="heading">
       <h1>My apps</h1>
-      <span class="help" aria-label="アプリの説明と注意">?
+      <span class="help" tabindex="0" aria-label="アプリの説明と注意">?
         <span class="tooltip">
           選んだフォルダ内のHTMLアプリを一覧から開けます。<br>
           注意：ページをリロードすると、読み込んだ一覧や選択状態は消えます。外部通信が必要なアプリは、通信制限などにより動作しない場合があります。
@@ -333,11 +347,11 @@
     >
 
     <div class="list-toolbar">
+      <p id="status">フォルダを選択してください。</p>
       <select id="sortOrder" aria-label="一覧の並び替え" disabled>
         <option value="title">タイトル順</option>
         <option value="path">パス順</option>
       </select>
-      <p id="status">フォルダを選択してください。</p>
     </div>
 
     <ul id="appList"></ul>
@@ -370,6 +384,54 @@
     const currentTitle = document.getElementById("currentTitle");
     const appFrame = document.getElementById("appFrame");
     const placeholder = document.getElementById("placeholder");
+    const help = document.querySelector(".help");
+    const tooltip = document.querySelector(".tooltip");
+
+    // ツールチップをページ直下に移し、iframeなどの重なり順の影響を避ける
+    document.body.append(tooltip);
+
+    function positionTooltip() {
+      const rect = help.getBoundingClientRect();
+      const gap = 8;
+      const margin = 8;
+
+      tooltip.style.left = `${Math.min(
+        rect.right + gap,
+        window.innerWidth - tooltip.offsetWidth - margin
+      )}px`;
+
+      tooltip.style.top = `${Math.max(
+        margin,
+        Math.min(
+          rect.top,
+          window.innerHeight - tooltip.offsetHeight - margin
+        )
+      )}px`;
+    }
+
+    help.addEventListener("mouseenter", () => {
+      tooltip.classList.add("visible");
+      positionTooltip();
+    });
+
+    help.addEventListener("mouseleave", () => {
+      tooltip.classList.remove("visible");
+    });
+
+    help.addEventListener("focus", () => {
+      tooltip.classList.add("visible");
+      positionTooltip();
+    });
+
+    help.addEventListener("blur", () => {
+      tooltip.classList.remove("visible");
+    });
+
+    window.addEventListener("resize", () => {
+      if (tooltip.classList.contains("visible")) {
+        positionTooltip();
+      }
+    });
 
     let apps = [];
     let selectedPath = "";
@@ -467,6 +529,40 @@
       );
     }
 
+    function escapeRegExp(text) {
+      return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function appendHighlightedText(element, text, query) {
+      if (!query) {
+        element.textContent = text;
+        return;
+      }
+
+      const regex = new RegExp(escapeRegExp(query), "giu");
+      let lastIndex = 0;
+      let match;
+
+      while ((match = regex.exec(text)) !== null) {
+        if (match.index > lastIndex) {
+          element.append(
+            document.createTextNode(text.slice(lastIndex, match.index))
+          );
+        }
+
+        const highlighted = document.createElement("span");
+        highlighted.className = "search-match";
+        highlighted.textContent = match[0];
+        element.append(highlighted);
+
+        lastIndex = match.index + match[0].length;
+      }
+
+      if (lastIndex < text.length) {
+        element.append(document.createTextNode(text.slice(lastIndex)));
+      }
+    }
+
     function renderList() {
       appList.replaceChildren();
 
@@ -491,7 +587,7 @@
       // 検索中はピン留め一覧を出さず、検索結果だけを表示
       if (query) {
         for (const app of sorted(matches)) {
-          appList.append(makeAppItem(app));
+          appList.append(makeAppItem(app, query));
         }
         return;
       }
@@ -507,7 +603,7 @@
 
         const heading = document.createElement("div");
         heading.className = "folder-heading";
-        heading.textContent = "📌 ピン留め";
+        heading.textContent = "ピン留め";
         pinnedGroup.append(heading);
 
         for (const app of pinnedApps) {
@@ -537,6 +633,29 @@
       for (const [folder, folderApps] of orderedGroups) {
         const li = document.createElement("li");
         li.className = "folder-group";
+
+        // ルートのアプリは折りたたみ不可
+        if (folder === "/") {
+          const heading = document.createElement("div");
+          heading.className = "folder-heading";
+
+          const name = document.createElement("span");
+          name.textContent = "/";
+
+          const count = document.createElement("span");
+          count.className = "folder-count";
+          count.textContent = `${folderApps.length} 個`;
+
+          heading.append(name, count);
+          li.append(heading);
+
+          for (const app of sorted(folderApps)) {
+            li.append(makeAppItem(app));
+          }
+
+          appList.append(li);
+          continue;
+        }
 
         const heading = document.createElement("button");
         heading.type = "button";
@@ -577,7 +696,7 @@
       }
     }
 
-    function makeAppItem(app) {
+    function makeAppItem(app, query = "") {
       const li = document.createElement("li");
       li.className = "app-item";
 
@@ -594,11 +713,11 @@
 
       const title = document.createElement("span");
       title.className = "app-title";
-      title.textContent = app.title;
+      appendHighlightedText(title, app.title, query);
 
       const path = document.createElement("span");
       path.className = "app-path";
-      path.textContent = app.relativePath;
+      appendHighlightedText(path, app.relativePath, query);
 
       openButton.append(title, path);
       openButton.addEventListener("click", () => openApp(app));
