@@ -299,11 +299,97 @@
       overflow-wrap: anywhere;
     }
 
-    #appFrame {
-      flex: 1;
-      width: 100%;
-      border: 0;
-      background: white;
+    #appViews {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    background: white;
+    }
+
+    .app-view {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: white;
+    }
+
+    #markdownView {
+    overflow: auto;
+    padding: 24px;
+    }
+
+    .markdown-content {
+    max-width: 860px;
+    margin: 0 auto;
+    color: #24292f;
+    font-size: 15px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+    }
+
+    .markdown-content h1,
+    .markdown-content h2,
+    .markdown-content h3,
+    .markdown-content h4,
+    .markdown-content h5,
+    .markdown-content h6 {
+    margin: 1.4em 0 0.6em;
+    line-height: 1.3;
+    }
+
+    .markdown-content h1,
+    .markdown-content h2 {
+    padding-bottom: 0.3em;
+    border-bottom: 1px solid #d8dee4;
+    }
+
+    .markdown-content p,
+    .markdown-content ul,
+    .markdown-content ol,
+    .markdown-content blockquote,
+    .markdown-content pre {
+    margin: 1em 0;
+    }
+
+    .markdown-content ul,
+    .markdown-content ol {
+    padding-left: 2em;
+    }
+
+    .markdown-content blockquote {
+    padding: 0.1em 1em;
+    border-left: 4px solid #d0d7de;
+    color: #57606a;
+    }
+
+    .markdown-content pre {
+    overflow: auto;
+    padding: 14px;
+    border-radius: 6px;
+    background: #f6f8fa;
+    }
+
+    .markdown-content code {
+    padding: 0.15em 0.35em;
+    border-radius: 4px;
+    background: #f0f2f4;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 0.9em;
+    }
+
+    .markdown-content pre code {
+    padding: 0;
+    background: transparent;
+    }
+
+    .markdown-content a {
+    color: #0969da;
+    }
+
+    .markdown-content hr {
+    height: 1px;
+    border: 0;
+    background: #d8dee4;
     }
 
     #placeholder {
@@ -368,7 +454,7 @@
   <main>
     <div id="currentTitle">アプリ未選択</div>
     <div id="placeholder">左側の一覧からアプリを選択してください。</div>
-    <iframe id="appFrame" title="選択したアプリ" hidden></iframe>
+    <div id="appViews" hidden></div>
   </main>
 
   <script>
@@ -382,24 +468,21 @@
     const appList = document.getElementById("appList");
     const status = document.getElementById("status");
     const currentTitle = document.getElementById("currentTitle");
-    const appFrame = document.getElementById("appFrame");
     const placeholder = document.getElementById("placeholder");
+    const appViews = document.getElementById("appViews");
     const help = document.querySelector(".help");
     const tooltip = document.querySelector(".tooltip");
 
-    // ツールチップをページ直下に移し、iframeなどの重なり順の影響を避ける
     document.body.append(tooltip);
 
     function positionTooltip() {
       const rect = help.getBoundingClientRect();
       const gap = 8;
       const margin = 8;
-
       tooltip.style.left = `${Math.min(
         rect.right + gap,
         window.innerWidth - tooltip.offsetWidth - margin
       )}px`;
-
       tooltip.style.top = `${Math.max(
         margin,
         Math.min(
@@ -413,24 +496,18 @@
       tooltip.classList.add("visible");
       positionTooltip();
     });
-
     help.addEventListener("mouseleave", () => {
       tooltip.classList.remove("visible");
     });
-
     help.addEventListener("focus", () => {
       tooltip.classList.add("visible");
       positionTooltip();
     });
-
     help.addEventListener("blur", () => {
       tooltip.classList.remove("visible");
     });
-
     window.addEventListener("resize", () => {
-      if (tooltip.classList.contains("visible")) {
-        positionTooltip();
-      }
+      if (tooltip.classList.contains("visible")) positionTooltip();
     });
 
     let apps = [];
@@ -438,58 +515,61 @@
     let pinnedPaths = new Set();
     let collapsedFolders = new Set();
 
-    // フォルダ選択画面は、このボタンを押したときだけ開く
-    chooseFolder.addEventListener("click", () => {
-      folderPicker.click();
-    });
+    /* fullPathごとに一度作った表示要素を保持する */
+    const viewByPath = new Map();
+
+    chooseFolder.addEventListener("click", () => folderPicker.click());
 
     folderPicker.addEventListener("change", async () => {
-      const files = [...folderPicker.files]
-        .filter(file => /\.html?$/i.test(file.name));
+      const files = [...folderPicker.files].filter(file =>
+        /\.(html?|md)$/i.test(file.name)
+      );
 
       apps = await Promise.all(files.map(async file => {
         const fullPath = file.webkitRelativePath || file.name;
         const parts = fullPath.split("/");
-
-        // 選択したフォルダ名を除いた相対パス
         const relativePath = parts.length > 1
           ? parts.slice(1).join("/")
           : parts[0];
-
         const lastSlash = relativePath.lastIndexOf("/");
         const folderPath = lastSlash >= 0
           ? relativePath.slice(0, lastSlash)
           : "";
+        const content = await file.text();
+        const isMarkdown = /\.md$/i.test(file.name);
 
-        const html = await file.text();
-        const doc = new DOMParser().parseFromString(html, "text/html");
-        const title = doc.querySelector("title")?.textContent.trim()
-          || file.name;
+        let title = file.name;
+        if (!isMarkdown) {
+          const doc = new DOMParser().parseFromString(content, "text/html");
+          title = doc.querySelector("title")?.textContent.trim() || file.name;
+        } else {
+          title = markdownTitle(content) || file.name;
+        }
 
         return {
-          html,
+          content,
           title,
           relativePath,
           folderPath,
-          fullPath
+          fullPath,
+          isMarkdown
         };
       }));
 
       selectedPath = "";
       pinnedPaths = new Set();
       collapsedFolders = new Set();
+      viewByPath.clear();
+      appViews.replaceChildren();
 
       const firstPath = folderPicker.files[0]?.webkitRelativePath || "";
       const selectedRoot = firstPath.split("/")[0] || "";
-
-      // 選択したフォルダ内のサブフォルダ数を数える
       const folderPaths = new Set();
 
       for (const file of folderPicker.files) {
         const relative = (file.webkitRelativePath || "")
           .split("/")
           .slice(1, -1);
-
         for (let i = 1; i <= relative.length; i++) {
           folderPaths.add(relative.slice(0, i).join("/"));
         }
@@ -502,31 +582,28 @@
       searchBox.value = "";
       searchBox.disabled = apps.length === 0;
       sortOrder.disabled = apps.length === 0;
-
-      appFrame.hidden = true;
-      appFrame.srcdoc = "";
+      appViews.hidden = true;
       placeholder.hidden = false;
       currentTitle.textContent = "アプリ未選択";
 
       renderList();
-
       if (apps.length === 0) {
         status.textContent = "0 / 0 個のアプリ";
-        showEmpty("選択したフォルダにHTMLファイルがありません。");
+        showEmpty("選択したフォルダにHTMLまたはMarkdownファイルがありません。");
       }
     });
+
+    function markdownTitle(markdown) {
+      const match = markdown.match(/^\s*#\s+(.+)$/m);
+      return match ? match[1].replace(/\s+#*\s*$/, "").trim() : "";
+    }
 
     searchBox.addEventListener("input", renderList);
     sortOrder.addEventListener("change", renderList);
 
     function sorted(list) {
-      const key = sortOrder.value === "path"
-        ? "relativePath"
-        : "title";
-
-      return [...list].sort((a, b) =>
-        a[key].localeCompare(b[key], "ja")
-      );
+      const key = sortOrder.value === "path" ? "relativePath" : "title";
+      return [...list].sort((a, b) => a[key].localeCompare(b[key], "ja"));
     }
 
     function escapeRegExp(text) {
@@ -538,26 +615,19 @@
         element.textContent = text;
         return;
       }
-
       const regex = new RegExp(escapeRegExp(query), "giu");
       let lastIndex = 0;
       let match;
-
       while ((match = regex.exec(text)) !== null) {
         if (match.index > lastIndex) {
-          element.append(
-            document.createTextNode(text.slice(lastIndex, match.index))
-          );
+          element.append(document.createTextNode(text.slice(lastIndex, match.index)));
         }
-
         const highlighted = document.createElement("span");
         highlighted.className = "search-match";
         highlighted.textContent = match[0];
         element.append(highlighted);
-
         lastIndex = match.index + match[0].length;
       }
-
       if (lastIndex < text.length) {
         element.append(document.createTextNode(text.slice(lastIndex)));
       }
@@ -565,94 +635,59 @@
 
     function renderList() {
       appList.replaceChildren();
-
       const query = searchBox.value.trim().toLocaleLowerCase("ja");
-
-      const matches = apps.filter(app => {
-        const searchableText = `${app.title} ${app.relativePath}`
-          .toLocaleLowerCase("ja");
-
-        return searchableText.includes(query);
-      });
+      const matches = apps.filter(app =>
+        `${app.title} ${app.relativePath}`.toLocaleLowerCase("ja").includes(query)
+      );
 
       status.textContent = `${matches.length} / ${apps.length} 個のアプリ`;
 
       if (matches.length === 0) {
-        if (apps.length > 0) {
-          showEmpty("検索結果がありません。");
-        }
+        if (apps.length > 0) showEmpty("検索結果がありません。");
         return;
       }
 
-      // 検索中はピン留め一覧を出さず、検索結果だけを表示
       if (query) {
-        for (const app of sorted(matches)) {
-          appList.append(makeAppItem(app, query));
-        }
+        for (const app of sorted(matches)) appList.append(makeAppItem(app, query));
         return;
       }
 
-      // 検索していないときは、上部にピン留め一覧を表示
-      const pinnedApps = sorted(
-        apps.filter(app => pinnedPaths.has(app.fullPath))
-      );
-
+      const pinnedApps = sorted(apps.filter(app => pinnedPaths.has(app.fullPath)));
       if (pinnedApps.length > 0) {
-        const pinnedGroup = document.createElement("li");
-        pinnedGroup.className = "folder-group";
-
+        const group = document.createElement("li");
+        group.className = "folder-group";
         const heading = document.createElement("div");
         heading.className = "folder-heading";
         heading.textContent = "ピン留め";
-        pinnedGroup.append(heading);
-
-        for (const app of pinnedApps) {
-          pinnedGroup.append(makeAppItem(app));
-        }
-
-        appList.append(pinnedGroup);
+        group.append(heading);
+        for (const app of pinnedApps) group.append(makeAppItem(app));
+        appList.append(group);
       }
 
-      // アプリを本来のフォルダ位置にも表示
       const groups = new Map();
-
       for (const app of matches) {
         const folder = app.folderPath || "/";
-
-        if (!groups.has(folder)) {
-          groups.set(folder, []);
-        }
-
+        if (!groups.has(folder)) groups.set(folder, []);
         groups.get(folder).push(app);
       }
 
-      const orderedGroups = [...groups].sort(([a], [b]) =>
+      for (const [folder, folderApps] of [...groups].sort(([a], [b]) =>
         a.localeCompare(b, "ja")
-      );
-
-      for (const [folder, folderApps] of orderedGroups) {
+      )) {
         const li = document.createElement("li");
         li.className = "folder-group";
 
-        // ルートのアプリは折りたたみ不可
         if (folder === "/") {
           const heading = document.createElement("div");
           heading.className = "folder-heading";
-
           const name = document.createElement("span");
           name.textContent = "/";
-
           const count = document.createElement("span");
           count.className = "folder-count";
           count.textContent = `${folderApps.length} 個`;
-
           heading.append(name, count);
           li.append(heading);
-
-          for (const app of sorted(folderApps)) {
-            li.append(makeAppItem(app));
-          }
-
+          for (const app of sorted(folderApps)) li.append(makeAppItem(app));
           appList.append(li);
           continue;
         }
@@ -660,38 +695,25 @@
         const heading = document.createElement("button");
         heading.type = "button";
         heading.className = "folder-heading";
-
         const arrow = document.createElement("span");
         arrow.className = "folder-arrow";
         arrow.textContent = collapsedFolders.has(folder) ? "▸" : "▾";
-
         const name = document.createElement("span");
         name.textContent = folder;
-
         const count = document.createElement("span");
         count.className = "folder-count";
         count.textContent = `${folderApps.length} 個`;
-
         heading.append(arrow, name, count);
-
         heading.addEventListener("click", () => {
-          if (collapsedFolders.has(folder)) {
-            collapsedFolders.delete(folder);
-          } else {
-            collapsedFolders.add(folder);
-          }
-
+          if (collapsedFolders.has(folder)) collapsedFolders.delete(folder);
+          else collapsedFolders.add(folder);
           renderList();
         });
-
         li.append(heading);
 
         if (!collapsedFolders.has(folder)) {
-          for (const app of sorted(folderApps)) {
-            li.append(makeAppItem(app));
-          }
+          for (const app of sorted(folderApps)) li.append(makeAppItem(app));
         }
-
         appList.append(li);
       }
     }
@@ -699,13 +721,9 @@
     function makeAppItem(app, query = "") {
       const li = document.createElement("li");
       li.className = "app-item";
-
       const row = document.createElement("div");
       row.className = "app-row";
-
-      if (app.fullPath === selectedPath) {
-        row.classList.add("active");
-      }
+      if (app.fullPath === selectedPath) row.classList.add("active");
 
       const openButton = document.createElement("button");
       openButton.type = "button";
@@ -725,27 +743,19 @@
       const pin = document.createElement("button");
       pin.type = "button";
       pin.className = "pin-button";
-
       const isPinned = pinnedPaths.has(app.fullPath);
-
       pin.classList.toggle("pinned", isPinned);
       pin.textContent = "📌";
       pin.title = isPinned ? "ピン留めを解除" : "ピン留め";
       pin.setAttribute("aria-label", pin.title);
-
       pin.addEventListener("click", () => {
-        if (pinnedPaths.has(app.fullPath)) {
-          pinnedPaths.delete(app.fullPath);
-        } else {
-          pinnedPaths.add(app.fullPath);
-        }
-
+        if (pinnedPaths.has(app.fullPath)) pinnedPaths.delete(app.fullPath);
+        else pinnedPaths.add(app.fullPath);
         renderList();
       });
 
       row.append(openButton, pin);
       li.append(row);
-
       return li;
     }
 
@@ -758,18 +768,171 @@
 
     function openApp(app) {
       selectedPath = app.fullPath;
-      currentTitle.textContent = `${app.title} — ${app.relativePath}`;
+
+      let view = viewByPath.get(app.fullPath);
+      if (!view) {
+        if (app.isMarkdown) {
+          view = document.createElement("div");
+          view.id = "markdownView";
+          view.className = "app-view";
+          view.innerHTML = `<article class="markdown-content">${renderMarkdown(app.content)}</article>`;
+        } else {
+          view = document.createElement("iframe");
+          view.className = "app-view";
+          view.title = app.title;
+          view.setAttribute("sandbox", "allow-scripts");
+          view.srcdoc = app.content;
+        }
+        view.hidden = true;
+        appViews.append(view);
+        viewByPath.set(app.fullPath, view);
+      }
+
+      for (const [path, existingView] of viewByPath) {
+        existingView.hidden = path !== app.fullPath;
+      }
+
+      appViews.hidden = false;
       placeholder.hidden = true;
-      appFrame.hidden = false;
-
-      // 選択したHTML内のJavaScriptを実行可能にする
-      appFrame.setAttribute("sandbox", "allow-scripts");
-      appFrame.srcdoc = app.html;
-
+      currentTitle.textContent = `${app.title} — ${app.relativePath}`;
       renderList();
     }
 
-    // 左側の境界をドラッグして幅を変更
+    /* 外部HTMLを実行せず、安全に基本的なMarkdownをHTMLへ変換 */
+    function escapeHtml(text) {
+      return text.replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[char]);
+    }
+
+    function renderInline(text) {
+      let result = escapeHtml(text);
+      result = result.replace(/`([^`]+)`/g, "<code>$1</code>");
+      result = result.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
+        '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+      result = result.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      result = result.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+      return result;
+    }
+
+    function renderMarkdown(source) {
+      const lines = source.replace(/\r\n?/g, "\n").split("\n");
+      const output = [];
+      let paragraph = [];
+      let listType = "";
+      let codeLines = [];
+      let inCode = false;
+      let inQuote = false;
+
+      function flushParagraph() {
+        if (paragraph.length) {
+          output.push(`<p>${paragraph.map(renderInline).join("<br>")}</p>`);
+          paragraph = [];
+        }
+      }
+      function closeList() {
+        if (listType) {
+          output.push(`</${listType}>`);
+          listType = "";
+        }
+      }
+      function closeQuote() {
+        if (inQuote) {
+          output.push("</blockquote>");
+          inQuote = false;
+        }
+      }
+
+      for (const line of lines) {
+        if (inCode) {
+          if (/^\s*```/.test(line)) {
+            output.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+            codeLines = [];
+            inCode = false;
+          } else {
+            codeLines.push(line);
+          }
+          continue;
+        }
+
+        if (/^\s*```/.test(line)) {
+          flushParagraph();
+          closeList();
+          closeQuote();
+          inCode = true;
+          continue;
+        }
+
+        if (!line.trim()) {
+          flushParagraph();
+          closeList();
+          closeQuote();
+          continue;
+        }
+
+        const heading = line.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/);
+        if (heading) {
+          flushParagraph();
+          closeList();
+          closeQuote();
+          const level = heading[1].length;
+          output.push(`<h${level}>${renderInline(heading[2])}</h${level}>`);
+          continue;
+        }
+
+        if (/^\s*(---+|\*\*\*+|___+)\s*$/.test(line)) {
+          flushParagraph();
+          closeList();
+          closeQuote();
+          output.push("<hr>");
+          continue;
+        }
+
+        const quote = line.match(/^\s*>\s?(.*)$/);
+        if (quote) {
+          flushParagraph();
+          closeList();
+          if (!inQuote) {
+            output.push("<blockquote>");
+            inQuote = true;
+          }
+          output.push(`<p>${renderInline(quote[1])}</p>`);
+          continue;
+        }
+        closeQuote();
+
+        const unordered = line.match(/^\s*[-*+]\s+(.+)$/);
+        const ordered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+        if (unordered || ordered) {
+          flushParagraph();
+          const nextType = unordered ? "ul" : "ol";
+          if (listType !== nextType) {
+            closeList();
+            output.push(`<${nextType}>`);
+            listType = nextType;
+          }
+          output.push(`<li>${renderInline((unordered || ordered)[1])}</li>`);
+          continue;
+        }
+
+        closeList();
+        paragraph.push(line);
+      }
+
+      flushParagraph();
+      closeList();
+      closeQuote();
+      if (inCode) {
+        output.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+      }
+      return output.join("\n");
+    }
+
+    /* 左側の境界をドラッグして幅を変更 */
     let dragging = false;
 
     resizeHandle.addEventListener("pointerdown", event => {
@@ -780,17 +943,10 @@
     });
 
     resizeHandle.addEventListener("pointermove", event => {
-      if (!dragging) {
-        return;
-      }
-
+      if (!dragging) return;
       const minWidth = 220;
       const maxWidth = Math.min(window.innerWidth * 0.6, 700);
-      const width = Math.max(
-        minWidth,
-        Math.min(maxWidth, event.clientX)
-      );
-
+      const width = Math.max(minWidth, Math.min(maxWidth, event.clientX));
       sidebar.style.width = `${width}px`;
       sidebar.style.flexBasis = `${width}px`;
     });
@@ -799,26 +955,16 @@
       dragging = false;
       resizeHandle.classList.remove("dragging");
     }
-
     resizeHandle.addEventListener("pointerup", stopDragging);
     resizeHandle.addEventListener("pointercancel", stopDragging);
 
-    // キーボード操作でも幅を調整
     resizeHandle.addEventListener("keydown", event => {
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
-        return;
-      }
-
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       event.preventDefault();
-
       const step = event.key === "ArrowRight" ? 20 : -20;
       const currentWidth = sidebar.getBoundingClientRect().width;
       const maxWidth = Math.min(window.innerWidth * 0.6, 700);
-      const width = Math.max(
-        220,
-        Math.min(maxWidth, currentWidth + step)
-      );
-
+      const width = Math.max(220, Math.min(maxWidth, currentWidth + step));
       sidebar.style.width = `${width}px`;
       sidebar.style.flexBasis = `${width}px`;
     });
