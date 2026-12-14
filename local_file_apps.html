@@ -398,6 +398,41 @@
       color: #666;
       text-align: center;
     }
+    #appHeader {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    #currentTitle {
+      flex: 1;
+      min-width: 0;
+    }
+
+    #reloadApp {
+      flex: none;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      background: #fff;
+      color: #24292f;
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    #reloadApp:hover {
+      background: #f3f4f6;
+    }
+
+    #reloadApp:focus-visible {
+      outline: 2px solid #0969da;
+      outline-offset: 2px;
+    }
+
   </style>
 </head>
 <body>
@@ -452,7 +487,11 @@
   ></div>
 
   <main>
-    <div id="currentTitle">アプリ未選択</div>
+    <div id="appHeader">
+      <div id="currentTitle">アプリ未選択</div>
+      <button id="reloadApp" type="button" title="現在のアプリを再読み込み"
+              aria-label="現在のアプリを再読み込み" hidden>↻</button>
+    </div>
     <div id="placeholder">左側の一覧からアプリを選択してください。</div>
     <div id="appViews" hidden></div>
   </main>
@@ -472,6 +511,7 @@
     const appViews = document.getElementById("appViews");
     const help = document.querySelector(".help");
     const tooltip = document.querySelector(".tooltip");
+    const reloadAppButton = document.getElementById("reloadApp");
 
     document.body.append(tooltip);
 
@@ -795,8 +835,24 @@
       appViews.hidden = false;
       placeholder.hidden = true;
       currentTitle.textContent = `${app.title} — ${app.relativePath}`;
+      reloadAppButton.hidden = false;
       renderList();
     }
+    reloadAppButton.addEventListener("click", () => {
+      const app = apps.find(item => item.fullPath === selectedPath);
+      const view = viewByPath.get(selectedPath);
+
+      if (!app || !view) return;
+
+      if (app.isMarkdown) {
+        view.innerHTML =
+          `<article class="markdown-content">${renderMarkdown(app.content)}</article>`;
+      } else {
+        // srcdocを再設定して、現在のiframeを最初から読み込み直す
+        view.srcdoc = app.content;
+      }
+    });
+
 
     /* 外部HTMLを実行せず、安全に基本的なMarkdownをHTMLへ変換 */
     function escapeHtml(text) {
