@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>テキストをPDFにする</title>
+
+  <style>
+    :root {
+      --font-size: 10pt;
+      --line-height: 1.4;
+      --page-margin: 15mm;
+    }
+
+    body {
+      max-width: 900px;
+      margin: 32px auto;
+      padding: 0 20px;
+      color: #222;
+      font-family: system-ui, sans-serif;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+    }
+
+    textarea {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 55vh;
+      padding: 12px;
+      font: 14px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+      resize: vertical;
+    }
+
+    .settings {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin: 16px 0;
+    }
+
+    .settings label {
+      display: grid;
+      gap: 5px;
+    }
+
+    .settings input {
+      box-sizing: border-box;
+      width: 110px;
+      padding: 7px;
+      font: inherit;
+    }
+
+    button {
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 6px;
+      background: #1769e0;
+      color: #fff;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #1057bd;
+    }
+
+    #printContent {
+      display: none;
+    }
+
+    @page {
+      size: A4;
+      margin: var(--page-margin);
+    }
+
+    @media print {
+      body {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      h1,
+      .intro,
+      .settings,
+      textarea,
+      button {
+        display: none !important;
+      }
+
+      #printContent {
+        display: block !important;
+        margin: 0;
+        color: #000;
+        font-family: ui-monospace, "SFMono-Regular", Consolas, "Courier New", monospace;
+        font-size: var(--font-size);
+        line-height: var(--line-height);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        tab-size: 4;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <h1>テキストをPDFにする</h1>
+  <p class="intro">
+    コードや文章を入力し、「PDFにする」を押してください。
+    印刷画面で「PDFとして保存」を選べます。
+  </p>
+
+  <div class="settings">
+    <label>
+      文字サイズ（pt）
+      <input id="fontSize" type="number" min="0.5" max="10" step="0.5" value="1">
+    </label>
+
+    <label>
+      行間（倍率）
+      <input id="lineHeight" type="number" min="0.5" max="2" step="0.1" value="0.8">
+    </label>
+
+    <label>
+      ページ余白（mm）
+      <input id="pageMargin" type="number" min="0" max="20" step="1" value="0">
+    </label>
+  </div>
+
+  <textarea id="inputText" placeholder="ここにコードや文章を入力してください"></textarea>
+  <p>
+    <button id="pdfButton" type="button">PDFにする</button>
+  </p>
+
+  <main id="printContent"></main>
+
+  <script>
+    const input = document.getElementById("inputText");
+    const printContent = document.getElementById("printContent");
+    const pdfButton = document.getElementById("pdfButton");
+
+    pdfButton.addEventListener("click", () => {
+      if (!input.value) {
+        alert("PDFにする文字を入力してください。");
+        input.focus();
+        return;
+      }
+
+      const fontSize = Number(document.getElementById("fontSize").value);
+      const lineHeight = Number(document.getElementById("lineHeight").value);
+      const pageMargin = Number(document.getElementById("pageMargin").value);
+
+      if (
+        !Number.isFinite(fontSize) || fontSize < 0.5 || fontSize > 10 ||
+        !Number.isFinite(lineHeight) || lineHeight < 0.5 || lineHeight > 2 ||
+        !Number.isFinite(pageMargin) || pageMargin < 0 || pageMargin > 20
+      ) {
+        alert("設定値を指定範囲内で入力してください。");
+        return;
+      }
+
+      document.documentElement.style.setProperty("--font-size", `${fontSize}pt`);
+      document.documentElement.style.setProperty("--line-height", lineHeight);
+      document.documentElement.style.setProperty("--page-margin", `${pageMargin}mm`);
+
+      // textContentを使い、入力した内容をHTMLとして実行しない
+      printContent.textContent = input.value;
+
+      // 印刷画面での既定ファイル名に使われる場合があります
+      document.title = "text";
+
+      window.print();
+    });
+  </script>
+</body>
+</html>

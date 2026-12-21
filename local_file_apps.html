@@ -990,7 +990,8 @@
           view = document.createElement("iframe");
           view.className = "app-view";
           view.title = app.title;
-          view.setAttribute("sandbox", "allow-scripts");
+          // view.setAttribute("sandbox", "allow-scripts");
+          view.setAttribute("sandbox", "allow-scripts allow-modals allow-downloads");
           view.srcdoc = app.content;
         }
         view.hidden = true;
